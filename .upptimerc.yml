@@ -17,11 +17,13 @@ status-website:
   # TipMe restyle (boards S1–S5, 17 Dec 2026). The CSS/JS files live in assets/tipme/ and are
   # copied to the site root by the Static Site CI workflow (served at /tipme/...). Full URLs on
   # purpose: the site build crawls relative links and would turn them into 404 folders.
+  # ?v= is the first 8 characters of the file's sha256: update it whenever the file changes,
+  # so a deploy never mixes old and new files (shasum -a 256 assets/tipme/<file> | cut -c1-8).
   logoUrl: https://www.usetipme.xyz/favicon.ico
   hideNavLogo: true
   faviconSvg: https://status.usetipme.xyz/tipme/favicon.svg
   favicon: https://www.usetipme.xyz/favicon.ico
-  themeUrl: https://status.usetipme.xyz/tipme/theme.css
+  themeUrl: https://status.usetipme.xyz/tipme/theme.css?v=311eafa7
   introTitle: TipMe status
   introMessage: Live status of the TipMe website and API, checked every 5 minutes from outside our servers.
   navbar:
@@ -35,9 +37,9 @@ status-website:
     - rel: stylesheet
       href: https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap
     - rel: stylesheet
-      href: https://status.usetipme.xyz/tipme/status.css
+      href: https://status.usetipme.xyz/tipme/status.css?v=2993a009
   scripts:
-    - src: https://status.usetipme.xyz/tipme/status.js
+    - src: https://status.usetipme.xyz/tipme/status.js?v=3e4fd785
       async: true
   metaTags:
     - name: color-scheme

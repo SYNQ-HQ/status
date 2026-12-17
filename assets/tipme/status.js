@@ -16,13 +16,13 @@
   var OWNER = "SYNQ-HQ", REPO = "status";
   var RAW = "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/master";
   var API = "https://api.github.com/repos/" + OWNER + "/" + REPO;
-  /* First day of checks (UTC). Days before it are drawn grey ("no data yet"). */
-  var CHECKS_START = "2026-12-17";
   var CACHE_MS = 120000;
+  var COVER_MS = 6 * 3600000; /* which days have checks: changes at most once a day */
+  var TIMEOUT_MS = 10000;
   var DAY = 86400000;
 
   var doc = document, root = doc.documentElement;
-  var seq = 0, view = null;
+  var seq = 0, uid = 0, view = null;
 
   /* ---------- small helpers ---------- */
   var NS = "http://www.w3.org/2000/svg";
@@ -96,38 +96,57 @@
 
   /* ---------- data ---------- */
   function RateLimit() { this.rate = true; }
+  /* One fetch with one 10 s limit covering headers AND body. */
   function get(url, api) {
-    var ctl = window.AbortController ? new AbortController() : null;
-    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 10000);
-    return fetch(url, { signal: ctl ? ctl.signal : undefined, headers: api ? { Accept: "application/vnd.github+json" } : {} })
+    var ctl = window.AbortController ? new AbortController() : null, timer;
+    var limit = new Promise(function (_, reject) {
+      timer = setTimeout(function () { if (ctl) ctl.abort(); reject(new Error("timed out: " + url)); }, TIMEOUT_MS);
+    });
+    var work = fetch(url, { signal: ctl ? ctl.signal : undefined, headers: api ? { Accept: "application/vnd.github+json" } : {} })
       .then(function (r) {
-        clearTimeout(timer);
         if ((r.status === 403 || r.status === 429) && api && r.headers.get("x-ratelimit-remaining") === "0") throw new RateLimit();
         if (!r.ok) throw new Error("HTTP " + r.status);
         return r.json();
       });
+    return Promise.race([work, limit]).then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
   }
-  function store(key) {
+  function store(key, ttl) {
     try { var it = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; }
-    if (!it || !it.createdAt || Date.now() - new Date(it.createdAt).getTime() > CACHE_MS) return null;
+    if (!it || !it.createdAt || Date.now() - new Date(it.createdAt).getTime() > (ttl || CACHE_MS)) return null;
     return it.data;
   }
-  function save(key, data) { try { localStorage.setItem(key, JSON.stringify({ data: data, createdAt: new Date() })); } catch (e) {} }
+  /* Our own cache: only "tipme:" keys. Expired ones are removed on every write; a full or
+     blocked localStorage only means no cache. Upptime's own keys are never touched. */
+  function purge(all) {
+    try {
+      for (var i = localStorage.length - 1; i >= 0; i--) {
+        var k = localStorage.key(i);
+        if (!k || k.indexOf("tipme:") !== 0) continue;
+        var it = null; try { it = JSON.parse(localStorage.getItem(k)); } catch (e) {}
+        if (all || !it || !it.createdAt || Date.now() - new Date(it.createdAt).getTime() > (it.ttl || CACHE_MS)) localStorage.removeItem(k);
+      }
+    } catch (e) {}
+  }
+  function save(key, data, ttl) {
+    var v; try { v = JSON.stringify({ data: data, createdAt: new Date(), ttl: ttl || CACHE_MS }); } catch (e) { return; }
+    purge(false);
+    try { localStorage.setItem(key, v); } catch (e) { purge(true); try { localStorage.setItem(key, v); } catch (e2) {} }
+  }
   /* GitHub API read: Upptime's cache first (its key holds the Octokit response), then ours, then the network. */
-  function apiGet(upKey, path, wait) {
+  function apiGet(upKey, path, wait, ttl) {
     var start = Date.now();
     return new Promise(function (resolve) {
       (function look() {
         var up = upKey && store(upKey);
         if (up && up.data) return resolve(up.data);
-        var mine = store("tipme:" + path);
+        var mine = store("tipme:" + path, ttl);
         if (mine) return resolve(mine);
         if (wait && Date.now() - start < wait) return setTimeout(look, 150);
         resolve(null);
       })();
     }).then(function (hit) {
       if (hit) return hit;
-      return get(API + path, true).then(function (d) { save("tipme:" + path, d); return d; });
+      return get(API + path, true).then(function (d) { save("tipme:" + path, d, ttl); return d; });
     });
   }
   var KEY = OWNER + "-" + REPO;
@@ -136,7 +155,36 @@
   function closedIssues(slug) {
     return apiGet("closed-issues-" + KEY + (slug ? "-" + slug : ""), "/issues?state=closed&labels=status" + (slug ? "," + slug : "") + "&sort=created&direction=desc&filter=all", 2500);
   }
-  function soft(p) { return p.then(function (x) { return x; }, function (e) { if (e && e.rate) throw e; return null; }); }
+  /* Only issues carrying the "status" label are incidents (only the team can set labels). */
+  function incidents(list) {
+    return (list || []).filter(function (i) { return i && !i.pull_request && hasLabel(i, "status"); });
+  }
+  /* A failed optional read becomes {failed, rate} instead of failing the page. */
+  function soft(p) { return p.then(function (x) { return x; }, function (e) { return { failed: true, rate: !!(e && e.rate) }; }); }
+  function ok(x) { return x && !x.failed ? x : null; }
+  /* Which days have checks, per service, from the data itself: each history/<slug>.yml gets a
+     commit on every check run that records a response time (at least daily). A day with no
+     commit has no data, so it is drawn grey; today counts once the service has any commit.
+     Returns { days: {"YYYY-MM-DD": true}, first: "YYYY-MM-DD", full: bool } or null. */
+  function coverage(slug) {
+    var since = utcKey(Date.now() - 90 * DAY) + "T00:00:00Z", days = {}, first = null;
+    function page(n) {
+      return apiGet(null, "/commits?path=history/" + encodeURIComponent(slug) + ".yml&per_page=100&page=" + n + "&since=" + since, 0, COVER_MS)
+        .then(function (list) {
+          (list || []).forEach(function (c) {
+            var d = c && c.commit && c.commit.committer && c.commit.committer.date;
+            if (!d) return;
+            var k = utcKey(d); days[k] = true; if (!first || k < first) first = k;
+          });
+          if (list && list.length === 100 && n < 3) return page(n + 1);
+        });
+    }
+    return page(1).then(function () {
+      if (!first) return null;
+      days[utcKey(Date.now())] = true;
+      return { days: days, first: first, full: first <= since.slice(0, 10) || first <= utcKey(Date.now() - 88 * DAY) };
+    });
+  }
 
   /* ---------- page frame ---------- */
   function mount(node) {
@@ -187,23 +235,36 @@
   function setTitle(t) { try { doc.title = t; } catch (e) {} }
 
   /* ---------- S1/S2 home ---------- */
-  function bars(site) {
-    var down = site.dailyMinutesDown || {}, today = Date.now(), strip = el("div.tm-bars", { role: "img" });
-    var downDays = 0, dataDays = 0;
+  var phone = window.matchMedia ? window.matchMedia("(max-width: 700px)") : null;
+  function bars(site, cover) {
+    var down = site.dailyMinutesDown, today = Date.now(), strip = el("div.tm-bars", { role: "img" });
+    function label() {
+      var span = phone && phone.matches ? 30 : 90, downDays = 0, dataDays = 0;
+      for (var i = span - 1; i >= 0; i--) {
+        var k = utcKey(today - i * DAY);
+        if (!down || !cover || !cover.days[k]) continue;
+        dataDays++; if (Number(down[k] || 0) > 0) downDays++;
+      }
+      return "Last " + span + " days: " + (!dataDays ? "no data yet" : (dataDays < span ? "data for " + dataDays + (dataDays === 1 ? " day" : " days") + " only, " : "") +
+        (downDays ? downDays + (downDays === 1 ? " day" : " days") + " with downtime" : "no downtime"));
+    }
     for (var i = 89; i >= 0; i--) {
-      var k = utcKey(today - i * DAY), m = Number(down[k] || 0), c = "";
-      if (k < CHECKS_START) c = "n";
-      else { dataDays++; if (m > 0) { c = "d"; downDays++; } }
+      var k = utcKey(today - i * DAY), c;
+      /* grey unless we know checks ran that day; red if any downtime that day */
+      if (!down || typeof down !== "object" || !cover || !cover.days[k]) c = "n";
+      else c = Number(down[k] || 0) > 0 ? "d" : "";
       strip.appendChild(el("i", c ? { "class": c } : null));
     }
-    var lab = "Last 90 days: " + (dataDays < 90 ? "data for the last " + dataDays + (dataDays === 1 ? " day" : " days") + " only, " : "") +
-      (downDays ? downDays + (downDays === 1 ? " day" : " days") + " with downtime" : "no downtime");
-    strip.setAttribute("aria-label", lab);
+    strip.setAttribute("aria-label", label());
+    if (phone) {
+      var upd = function () { if (strip.isConnected) strip.setAttribute("aria-label", label()); };
+      if (phone.addEventListener) phone.addEventListener("change", upd); else if (phone.addListener) phone.addListener(upd);
+    }
     var key = el("div.tm-key", { "aria-hidden": "true" }, el("span.d", { text: "90 days ago" }), el("span.p", { text: "30 days ago" }), el("span", { text: "Today" }));
     return [strip, key];
   }
   function note(cls, ic, kids) { return el("p.tm-note." + cls, null, icon(ic), el("span", null, kids)); }
-  function siteNote(site, open, closed) {
+  function siteNote(site, open, closed, cover) {
     var mine = function (list) { return (list || []).filter(function (i) { return hasLabel(i, site.slug); }); };
     if (site.status === "down" || site.status === "degraded") {
       var inc = mine(open)[0];
@@ -222,8 +283,8 @@
       return note("bad", "cross", ["Down for " + minutes(site.dailyMinutesDown[last]) + " on " + fmtShort(d) + ". ",
         link(match ? "/incident/" + match.number : "/history/" + site.slug, "tm-link", "What happened")]);
     }
-    if (Date.now() - new Date(CHECKS_START + "T00:00:00Z").getTime() < 90 * DAY)
-      return note("n", "dash", "Checks started on " + fmtDate(new Date(CHECKS_START + "T12:00:00Z")) + ". Each day fills in as it passes.");
+    if (!cover || !site.dailyMinutesDown) return note("n", "dash", "We can\u2019t show the last 90 days right now.");
+    if (!cover.full) return note("n", "dash", "Checks started on " + fmtDate(new Date(cover.first + "T12:00:00Z")) + ". Each day fills in as it passes.");
     return note("ok", "tick", "No downtime in the last 90 days.");
   }
   var RANGES = [["day", "24h", "Day"], ["week", "7d", "Week"], ["month", "30d", "Month"], ["year", "1y", "Year"], ["all", "All", ""]];
@@ -231,13 +292,14 @@
     var cap = r === "all" ? "" : r.charAt(0).toUpperCase() + r.slice(1);
     return site[kind + cap] != null ? site[kind + cap] : site[kind];
   }
-  function homeView(sites, open, closed) {
+  function homeView(sites, open, closed, covers, paused) {
     var anyDown = sites.some(function (s) { return s.status === "down"; }) || (open || []).some(function (i) { return !/degraded/.test(i.title); });
     var anySlow = sites.some(function (s) { return s.status === "degraded"; }) || (open || []).length > 0;
     var h = anyDown ? hero({ mk: "bad", icon: "cross", h1: "Some systems are down.", lead: "We know, and we’re on it. Updates appear below as they happen." })
       : anySlow ? hero({ mk: "warn", icon: "slow", h1: "Some things are slow." })
       : hero({ h1: "All systems working." });
     var kids = [h];
+    if (paused) kids.push(el("p.tm-note.n.tm-paused", { role: "status" }, icon("slow"), el("span", { text: "Incident details are paused. Try again in a few minutes." })));
     if (open && open.length) {
       kids.push(el("section.tm-sec", { "aria-labelledby": "tm-ai" },
         el("div.tm-head", null, el("h2", { id: "tm-ai", text: "Active incidents" })),
@@ -250,7 +312,7 @@
             link("/incident/" + i.number, "tm-pill", "See details"));
         })));
     }
-    var name = "tm-r" + (++seq);
+    var name = "tm-r" + (++uid);
     var range = el("fieldset.tm-range", null, el("legend", { text: "Show uptime and response for" }));
     RANGES.forEach(function (r) {
       var id = name + "-" + r[0];
@@ -262,9 +324,9 @@
       var up = el("b"), ms = el("b");
       var card = el("li.tm-sv", null,
         el("div.tm-svh", null, el("h3", null, link("/history/" + s.slug, null, [s.name, icon("chev")])), badge(s.status)),
-        bars(s),
+        bars(s, covers[s.slug]),
         el("p.tm-nums", null, el("span", null, up, " uptime"), s.showAverageResponseTime === false ? null : el("span", null, ms, " average response")),
-        siteNote(s, open, closed));
+        siteNote(s, open, closed, covers[s.slug]));
       card._set = function (r) { up.textContent = pick(s, r, "uptime"); var t = Number(pick(s, r, "time")); ms.textContent = (isFinite(t) ? t.toLocaleString("en-GB") : pick(s, r, "time")) + " ms"; };
       card._set("week");
       return card;
@@ -294,11 +356,18 @@
   }
   function home(my) {
     mount(homeLoading());
-    return Promise.all([summary(), soft(openIssues()), soft(closedIssues())]).then(function (r) {
+    return summary().then(function (sites) {
+      if (!Array.isArray(sites) || !sites.length) throw new Error("summary.json empty");
+      return Promise.all([soft(openIssues()), soft(closedIssues())].concat(sites.map(function (x) { return soft(coverage(x.slug)); })))
+        .then(function (r) { return [sites].concat(r); });
+    }).then(function (r) {
       if (my !== seq) return;
-      if (!Array.isArray(r[0]) || !r[0].length) throw new Error("summary.json empty");
-      var open = (r[1] || []).filter(function (i) { return !i.pull_request && !/<!--\s*start:/.test(i.body || ""); });
-      mount(homeView(r[0], open, r[2] || []));
+      var covers = {};
+      r[0].forEach(function (x, n) { covers[x.slug] = ok(r[3 + n]); });
+      /* Rate-limited GitHub reads: still show the sentence and bars from summary.json. */
+      var paused = [r[1], r[2]].some(function (x) { return x && x.failed && x.rate; });
+      var open = incidents(ok(r[1])).filter(function (i) { return !/<!--\s*start:/.test(i.body || ""); });
+      mount(homeView(r[0], open, incidents(ok(r[2])), covers, paused));
       setTitle("TipMe status");
     });
   }
@@ -398,7 +467,9 @@
       btns.appendChild(b);
     });
     show("week");
-    var past = (closed || []).length
+    var past = closed === null
+      ? el("div.tm-empty", { role: "status" }, el("b", { text: "Incident details are paused." }), el("span", { text: "Try again in a few minutes." }))
+      : (closed || []).length
       ? el("ul.tm-past", null, closed.map(function (i) {
         var a = new Date(i.created_at), mins = i.closed_at ? (new Date(i.closed_at) - a) / 60000 : 0;
         return el("li", null, link("/incident/" + i.number, null, [el("span", null, el("b", { text: pastTitle(i.title) }),
@@ -420,19 +491,25 @@
     mount(frame([backLink(), el("section.tm-hd", { "aria-busy": "true" }, el("span.tm-chip", { text: "Service history" }),
       el("h1.tm-giant", { id: "tm-h1" }, sk("6em", "0.8em"), el("span.tm-sr", { role: "status", text: "Loading service history" })))], true));
     return Promise.all([summary(), soft(closedIssues(slug)), soft(openIssues())]).then(function (r) {
+      if (r[1] && r[1].failed && !r[1].rate) throw new Error("closed issues failed");
       if (my !== seq) return;
       var site = (r[0] || []).filter(function (s) { return s.slug === slug; })[0];
       if (!site) throw new Error("unknown service " + slug);
-      var open = (r[2] || []).filter(function (i) { return hasLabel(i, slug); });
-      mount(historyView(site, r[1] || [], open));
+      var open = incidents(ok(r[2])).filter(function (i) { return hasLabel(i, slug); });
+      var closed = ok(r[1]) ? incidents(r[1]).filter(function (i) { return hasLabel(i, slug); }) : null;
+      mount(historyView(site, closed, open));
       setTitle(site.name + " · TipMe status");
     });
   }
 
   /* ---------- S4 incident ---------- */
-  function isBot(user, body) {
-    return /\[bot\]$/.test((user && user.login) || "") || (user && user.type === "Bot") ||
-      /^In \[`[0-9a-f]{7}`\]\(https:\/\/github\.com\//.test(body || "") || /^\*\*Resolved:\*\* /.test(body || "");
+  /* Who wrote a post, from GitHub's own data only (anyone can comment on a public repo):
+     the monitor's bot account, or someone in the TipMe org / with write access. Everyone else
+     is not shown. */
+  function author(user, assoc) {
+    if (user && (user.type === "Bot" || user.login === "github-actions[bot]")) return "Automatic check";
+    if (/^(OWNER|MEMBER|COLLABORATOR)$/.test(assoc || "")) return "TipMe team";
+    return null;
   }
   function plain(md) {
     return String(md || "")
@@ -456,26 +533,28 @@
     if (m) return { cls: "ok", ic: "tick", text: "Resolved: " + m[1] + (m[2] === "is back up" ? " is back up." : " is fast again.") };
     return null;
   }
-  function post(user, body, when) {
-    var bot = isBot(user, body), auto = bot ? botText(body) : null;
+  function post(user, assoc, body, when) {
+    var who = author(user, assoc);
+    if (!who) return null;
+    var auto = botText(body); /* Upptime's fixed wording, from a trusted author */
     var text = auto ? auto.text : plain(body);
     if (!text) return null;
     return el("li", null,
       el("span.dot" + (auto ? "." + auto.cls : ""), { "aria-hidden": "true" }, icon(auto ? auto.ic : "dash")),
       el("article", null,
-        el("header", null, el("b", { text: bot ? "Automatic check" : "TipMe team" }), el("time", { datetime: when, text: fmtDateTime(new Date(when)) })),
+        el("header", null, el("b", { text: who }), el("time", { datetime: when, text: fmtDateTime(new Date(when)) })),
         el("p", { text: text })));
   }
   function incidentView(issue, comments) {
     var closed = issue.state === "closed", a = new Date(issue.created_at);
     var maint = /<!--\s*start:/.test(issue.body || "");
+    var posts = [post(issue.user, issue.author_association, issue.body, issue.created_at)].concat(comments.map(function (cm) { return post(cm.user, cm.author_association, cm.body, cm.created_at); })).filter(Boolean);
     var facts = el("dl.tm-facts", null, el("div", null, el("dt", { text: "Opened" }), el("dd", { text: fmtDateTime(a) })));
     if (closed && issue.closed_at) {
       var c = new Date(issue.closed_at);
       facts.appendChild(el("div", null, el("dt", { text: "Resolved" }), el("dd", { text: fmtDateTime(c) })));
       if (!maint) facts.appendChild(el("div", null, el("dt", { text: "Down for" }), el("dd", { text: minutes((c - a) / 60000) })));
-    } else facts.appendChild(el("div", null, el("dt", { text: "Updates" }), el("dd", { text: String(issue.comments || comments.length) })));
-    var posts = [post(issue.user, issue.body, issue.created_at)].concat(comments.map(function (cm) { return post(cm.user, cm.body, cm.created_at); })).filter(Boolean);
+    } else facts.appendChild(el("div", null, el("dt", { text: "Updates" }), el("dd", { text: String(posts.length) })));
     var title = closed ? pastTitle(issue.title) : nowTitle(issue.title);
     return frame([
       backLink(),
@@ -488,15 +567,26 @@
         posts.length ? el("ol.tm-tl", { "aria-label": "Updates, oldest first" }, posts) : el("div.tm-empty", null, el("b", { text: "No updates yet." })))
     ]);
   }
+  function notIncident() {
+    mount(frame([backLink(), hero({
+      stk: false, mk: "n", icon: "dash", h1: "This isn\u2019t a TipMe incident.",
+      lead: "There\u2019s no TipMe incident at this address. All services shows the current status."
+    })]));
+    setTitle("Not found \u00b7 TipMe status");
+  }
   function incident(my, n) {
-    mount(frame([backLink(), el("section.tm-hd", { "aria-busy": "true" }, el("span.tm-chip", { text: "Incident" }),
+    mount(frame([backLink(), el("section.tm-hd", { "aria-busy": "true" }, el("span.tm-chip", { text: "TipMe status" }),
       el("h1.tm-giant", { id: "tm-h1" }, sk("6em", "0.8em"), el("span.tm-sr", { role: "status", text: "Loading the incident" })))], true));
-    return Promise.all([
-      apiGet("issue-" + KEY + "-" + n, "/issues/" + n, 2500),
-      apiGet("issue-comments-" + KEY + "-" + n, "/issues/" + n + "/comments?per_page=100", 2500)
-    ]).then(function (r) {
-      if (my !== seq) return;
-      if (!r[0] || !r[0].number || r[0].pull_request) throw new Error("not an incident");
+    return apiGet("issue-" + KEY + "-" + n, "/issues/" + n, 2500).then(function (issue) {
+      if (my !== seq) return null;
+      /* Only issues with the "status" label (set by the team or the monitor) are incidents. */
+      if (!issue || !issue.number || !incidents([issue]).length) { notIncident(); return null; }
+      return apiGet("issue-comments-" + KEY + "-" + n, "/issues/" + n + "/comments?per_page=100", 2500).then(function (cm) { return [issue, cm]; });
+    }, function (e) {
+      if (e && e.message === "HTTP 404" && my === seq) { notIncident(); return null; }
+      throw e;
+    }).then(function (r) {
+      if (!r || my !== seq) return;
       mount(incidentView(r[0], (r[1] || []).slice().sort(function (a, b) { return new Date(a.created_at) - new Date(b.created_at); })));
       setTitle(cleanTitle(r[0].title) + " · TipMe status");
     });

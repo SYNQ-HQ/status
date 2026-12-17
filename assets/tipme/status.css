@@ -286,3 +286,4 @@ html.tm-on #sapper:has(> #tm-view) > nav ul { display: none; }
   .tm-sk, #sapper .loading svg * { animation: none !important; }
   * { scroll-behavior: auto !important; transition: none !important; }
 }
+.tm-paused { border-top: 0; padding-top: 0; margin: 0 0 18px; }
