@@ -1,0 +1,70 @@
+/* TipMe status page: colour tokens (loaded through `themeUrl` in .upptimerc.yml).
+   Light by default, dark when the system asks for it. Same values as TipMe's public
+   poster pages (board E1 / S1–S5). Upptime's own theme variables are mapped onto
+   them so anything Upptime draws still matches. */
+:root {
+  color-scheme: light dark;
+  --bg: #f4f2ee;
+  --fg: #0b0b0b;
+  --sub: #45423d;
+  --mute: #67635b;
+  --card: #ffffff;
+  --line: rgba(11, 11, 11, 0.12);
+  --chip: #e8e5df;
+  --p: #7a32f9;
+  --pl: #efe6ff;
+  --hl: #7a32f9;
+  --ok: #137a3f;
+  --okbg: #e3f5ea;
+  --warn: #9a4405;
+  --warnbg: #fdf0dc;
+  --bad: #c0262d;
+  --badbg: #fbe3e4;
+  --skel: rgba(11, 11, 11, 0.1);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0b0b0b;
+    --fg: #ffffff;
+    --sub: #c9c6c0;
+    --mute: #9a968f;
+    --card: #171717;
+    --line: rgba(255, 255, 255, 0.12);
+    --chip: #262626;
+    --pl: #2a1a48;
+    --hl: #b58cff;
+    --ok: #4ade80;
+    --okbg: rgba(74, 222, 128, 0.12);
+    --warn: #fbbf24;
+    --warnbg: rgba(251, 191, 36, 0.12);
+    --bad: #f87171;
+    --badbg: rgba(248, 113, 113, 0.12);
+    --skel: rgba(255, 255, 255, 0.1);
+  }
+}
+:root {
+  --body-background-color: var(--bg);
+  --body-text-color: var(--fg);
+  --card-background-color: var(--card);
+  --nav-background-color: transparent;
+  --nav-border-bottom-color: transparent;
+  --nav-current-border-bottom-color: transparent;
+  --card-border-color: transparent;
+  --down-border-left-color: var(--bad);
+  --down-background-color: var(--card);
+  --degraded-border-left-color: var(--warn);
+  --up-border-left-color: var(--ok);
+  --tag-color: var(--fg);
+  --tag-up-background-color: var(--okbg);
+  --tag-down-background-color: var(--badbg);
+  --tag-degraded-background-color: var(--warnbg);
+  --change-background-color: transparent;
+  --error-button-border-color: transparent;
+  --error-button-background-color: #7a32f9;
+  --error-button-color: #ffffff;
+  --submit-button-border-color: transparent;
+  --submit-button-background-color: #7a32f9;
+  --submit-button-color: #ffffff;
+  --graph-opacity: 1;
+  --graph-filter: none;
+}
