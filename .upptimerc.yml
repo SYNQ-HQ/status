@@ -6,6 +6,10 @@ sites:
     url: https://www.usetipme.xyz
   - name: App API
     url: https://api.usetipme.xyz/health
+  - name: Developer API
+    url: https://open.usetipme.xyz/health
+  - name: Developer docs
+    url: https://docs.usetipme.xyz
 
 status-website:
   cname: status.usetipme.xyz
