@@ -17,7 +17,7 @@
   var RAW = "https://raw.githubusercontent.com/" + OWNER + "/" + REPO + "/master";
   var API = "https://api.github.com/repos/" + OWNER + "/" + REPO;
   var CACHE_MS = 120000;
-  var COVER_MS = 6 * 3600000; /* which days have checks: changes at most once a day */
+  var COVER_MS = 6 * 3600000; /* first-check date: never changes once set */
   var TIMEOUT_MS = 10000;
   var DAY = 86400000;
 
@@ -110,6 +110,18 @@
       });
     return Promise.race([work, limit]).then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
   }
+  /* Same 10 s limit, for a plain text file. */
+  function getText(url) {
+    var ctl = window.AbortController ? new AbortController() : null, timer;
+    var limit = new Promise(function (_, reject) {
+      timer = setTimeout(function () { if (ctl) ctl.abort(); reject(new Error("timed out: " + url)); }, TIMEOUT_MS);
+    });
+    var work = fetch(url, { signal: ctl ? ctl.signal : undefined }).then(function (r) {
+      if (!r.ok) throw new Error("HTTP " + r.status);
+      return r.text();
+    });
+    return Promise.race([work, limit]).then(function (d) { clearTimeout(timer); return d; }, function (e) { clearTimeout(timer); throw e; });
+  }
   function store(key, ttl) {
     try { var it = JSON.parse(localStorage.getItem(key) || "null"); } catch (e) { return null; }
     if (!it || !it.createdAt || Date.now() - new Date(it.createdAt).getTime() > (ttl || CACHE_MS)) return null;
@@ -162,30 +174,27 @@
   /* A failed optional read becomes {failed, rate} instead of failing the page. */
   function soft(p) { return p.then(function (x) { return x; }, function (e) { return { failed: true, rate: !!(e && e.rate) }; }); }
   function ok(x) { return x && !x.failed ? x : null; }
-  /* Which days have checks, per service, from the data itself: each history/<slug>.yml gets a
-     commit on every check run that records a response time (at least daily). A day with no
-     commit has no data, so it is drawn grey; today counts once the service has any commit.
-     Returns { days: {"YYYY-MM-DD": true}, first: "YYYY-MM-DD", full: bool } or null. */
+  /* First check per service, read from history/<slug>.yml on raw.githubusercontent.com (no API
+     read). Upptime writes `startTime` once, on the first check, and keeps it on every later
+     check. Days from then on count as checked: red if summary.json's dailyMinutesDown has
+     minutes that day, green otherwise. A day where the checks themselves didn't run can't be
+     told apart from an up day (accepted by the owner). Before the first check: grey.
+     Returns { first: "YYYY-MM-DD", full: bool } or null. */
   function coverage(slug) {
-    var since = utcKey(Date.now() - 90 * DAY) + "T00:00:00Z", days = {}, first = null;
-    function page(n) {
-      return apiGet(null, "/commits?path=history/" + encodeURIComponent(slug) + ".yml&per_page=100&page=" + n + "&since=" + since, 0, COVER_MS)
-        .then(function (list) {
-          (list || []).forEach(function (c) {
-            var d = c && c.commit && c.commit.committer && c.commit.committer.date;
-            if (!d) return;
-            var k = utcKey(d); days[k] = true; if (!first || k < first) first = k;
-          });
-          if (list && list.length === 100 && n < 3) return page(n + 1);
-        });
-    }
-    return page(1).then(function () {
-      if (!first) return null;
-      days[utcKey(Date.now())] = true;
-      return { days: days, first: first, full: first <= since.slice(0, 10) || first <= utcKey(Date.now() - 88 * DAY) };
+    var key = "tipme:start:" + slug, hit = store(key, COVER_MS);
+    var p = hit ? Promise.resolve(hit) : getText(RAW + "/history/" + encodeURIComponent(slug) + ".yml?t=" + Math.floor(Date.now() / COVER_MS)).then(function (txt) {
+      var m = String(txt).match(/^startTime:\s*(\S+)\s*$/m);
+      var t = m && new Date(m[1]);
+      if (!t || isNaN(t.getTime()) || t.getTime() > Date.now() + DAY) throw new Error("no startTime for " + slug);
+      var v = t.toISOString();
+      save(key, v, COVER_MS);
+      return v;
+    });
+    return p.then(function (iso) {
+      var first = utcKey(iso);
+      return { first: first, full: first <= utcKey(Date.now() - 89 * DAY) };
     });
   }
-
   /* ---------- page frame ---------- */
   function mount(node) {
     var sap = doc.getElementById("sapper"), main = sap && sap.querySelector(":scope > main");
@@ -242,7 +251,7 @@
       var span = phone && phone.matches ? 30 : 90, downDays = 0, dataDays = 0;
       for (var i = span - 1; i >= 0; i--) {
         var k = utcKey(today - i * DAY);
-        if (!down || !cover || !cover.days[k]) continue;
+        if (!down || !cover || k < cover.first) continue;
         dataDays++; if (Number(down[k] || 0) > 0) downDays++;
       }
       return "Last " + span + " days: " + (!dataDays ? "no data yet" : (dataDays < span ? "data for " + dataDays + (dataDays === 1 ? " day" : " days") + " only, " : "") +
@@ -251,7 +260,7 @@
     for (var i = 89; i >= 0; i--) {
       var k = utcKey(today - i * DAY), c;
       /* grey unless we know checks ran that day; red if any downtime that day */
-      if (!down || typeof down !== "object" || !cover || !cover.days[k]) c = "n";
+      if (!down || typeof down !== "object" || !cover || k < cover.first) c = "n";
       else c = Number(down[k] || 0) > 0 ? "d" : "";
       strip.appendChild(el("i", c ? { "class": c } : null));
     }
