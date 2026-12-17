@@ -13,14 +13,81 @@ sites:
 
 status-website:
   cname: status.usetipme.xyz
-  logoUrl: https://www.usetipme.xyz/favicon.ico
   name: TipMe status
-  introTitle: "**TipMe** status"
-  introMessage: Live status of the TipMe website and API, checked every few minutes from outside our servers.
+  # TipMe restyle (boards S1–S5, 17 Dec 2026). The CSS/JS files live in assets/tipme/ and are
+  # copied to the site root by the Static Site CI workflow (served at /tipme/...). Full URLs on
+  # purpose: the site build crawls relative links and would turn them into 404 folders.
+  # ?v= is the first 8 characters of the file's sha256: update it whenever the file changes,
+  # so a deploy never mixes old and new files (shasum -a 256 assets/tipme/<file> | cut -c1-8).
+  logoUrl: https://www.usetipme.xyz/favicon.ico
+  hideNavLogo: true
+  faviconSvg: https://status.usetipme.xyz/tipme/favicon.svg
+  favicon: https://www.usetipme.xyz/favicon.ico
+  themeUrl: https://status.usetipme.xyz/tipme/theme.css?v=311eafa7
+  introTitle: TipMe status
+  introMessage: Live status of the TipMe website and API, checked every 5 minutes from outside our servers.
   navbar:
-    - title: Status
+    - title: All services
       href: /
-    - title: TipMe
-      href: https://www.usetipme.xyz
+  links:
+    - rel: preconnect
+      href: https://fonts.googleapis.com
+    - rel: preconnect
+      href: https://fonts.gstatic.com
+    - rel: stylesheet
+      href: https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap
+    - rel: stylesheet
+      href: https://status.usetipme.xyz/tipme/status.css?v=2993a009
+  scripts:
+    - src: https://status.usetipme.xyz/tipme/status.js?v=3e4fd785
+      async: true
+  metaTags:
+    - name: color-scheme
+      content: light dark
+    - name: description
+      content: Live status of the TipMe website and API.
+  # Tells status.css that status.js is on its way (Upptime's view shows after 3 s if it never runs).
+  js: "document.documentElement.classList.add('tm-js')"
+
+i18n:
+  locale: en-GB
+  allSystemsOperational: All systems working.
+  activeIncidents: Active incidents
+  activeIncidentSummary: Opened $DATE · $POSTS updates
+  incidentReport: See details
+  incidentTitle: Incident $NUMBER
+  incidentDetails: Incident
+  incidentFixed: Resolved
+  incidentOngoing: Open
+  incidentOpenedAt: Opened
+  incidentClosedAt: Resolved
+  incidentViewOnGitHub: View on GitHub
+  incidentCommentSummary: $AUTHOR · $DATE
+  incidentBack: All services
+  pastIncidents: Past incidents
+  pastIncidentsResolved: Resolved in $MINUTES minutes
+  liveStatus: Services
+  overallUptime: "$UPTIME uptime"
+  overallUptimeTitle: Overall uptime
+  averageResponseTime: "$TIME ms average response"
+  averageResponseTimeTitle: Average response
+  sevelDayResponseTime: Response time
+  responseTimeMs: Response time (ms)
+  up: Up
+  down: Down
+  degraded: Slow
+  loading: Loading
+  footer: "[TipMe](https://www.usetipme.xyz) [Privacy](https://www.usetipme.xyz/legal/privacy) [Terms](https://www.usetipme.xyz/legal/terms) Checked every 5 minutes · powered by [Upptime](https://upptime.js.org)"
+  rateLimitExceededTitle: Please wait a little.
+  rateLimitExceededIntro: This page reads its data from GitHub, which allows a set number of reads an hour from your network. It will load again within the hour.
+  errorTitle: We couldn’t load the status.
+  errorIntro: This is a problem reading the status, not with TipMe itself.
+  errorText: Try again in a few moments.
+  errorHome: Try again
+  duration24H: 24h
+  duration7D: 7d
+  duration30D: 30d
+  duration1Y: 1y
+  durationAll: All
 
 # See https://upptime.js.org/docs/configuration
