@@ -39,7 +39,7 @@ status-website:
     - rel: stylesheet
       href: https://status.usetipme.xyz/tipme/status.css?v=2993a009
   scripts:
-    - src: https://status.usetipme.xyz/tipme/status.js?v=d2e39dbf
+    - src: https://status.usetipme.xyz/tipme/status.js?v=cfe4910f
       async: true
   metaTags:
     - name: color-scheme
