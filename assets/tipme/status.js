@@ -383,21 +383,49 @@
 
   /* ---------- S3 service history ---------- */
   var SPAN = { day: DAY, week: 7 * DAY, month: 30 * DAY, year: 365 * DAY };
-  function points(slug, range) {
-    var since = new Date(Date.now() - SPAN[range]).toISOString();
+  function commitTime(c) { return new Date(c && c.commit && c.commit.committer && c.commit.committer.date).getTime(); }
+  /* Upptime's own service page (still mounted under ours) reads the newest 28 check commits of
+     this file into its cache, key commits-<owner>-<repo>-<slug>, kept 2 min. When that list
+     already reaches back to `since`, or is the whole history (fewer than 28), the chart uses it
+     instead of reading the same commits a second time. Otherwise: null, and we read our own.
+     `wait` (ms) covers Upptime's read still being in flight; only the first chart waits. */
+  var UP_COMMITS = 28;
+  function upptimeCommits(slug, since, wait) {
+    var start = Date.now(), key = "commits-" + KEY + "-" + slug;
+    return new Promise(function (resolve) {
+      (function look() {
+        var up = store(key), list = up && up.data;
+        if (Array.isArray(list)) {
+          var oldest = Math.min.apply(null, list.map(commitTime));
+          if (list.length >= UP_COMMITS && !(oldest <= since)) return resolve(null);
+          /* Same set the API's since= filter would return. */
+          return resolve(list.filter(function (c) { return commitTime(c) >= since; }));
+        }
+        if (wait && Date.now() - start < wait) return setTimeout(look, 150);
+        resolve(null);
+      })();
+    });
+  }
+  function points(slug, range, wait) {
+    var since = new Date(Date.now() - SPAN[range]).toISOString().slice(0, 13) + ":00:00Z";
     var pages = range === "year" ? 4 : 1, out = [];
+    function add(list) {
+      (list || []).forEach(function (c) {
+        var msg = (c.commit && c.commit.message) || "", m = msg.match(/\((\d+) in (\d+) ?ms\)/);
+        if (!m) return;
+        out.push({ t: commitTime(c), ms: Number(m[2]), down: / is down /.test(msg) || m[1] === "0" });
+      });
+    }
     function page(n) {
-      return apiGet(null, "/commits?path=history/" + encodeURIComponent(slug) + ".yml&per_page=100&page=" + n + "&since=" + since.slice(0, 13) + ":00:00Z", 0)
+      return apiGet(null, "/commits?path=history/" + encodeURIComponent(slug) + ".yml&per_page=100&page=" + n + "&since=" + since, 0)
         .then(function (list) {
-          (list || []).forEach(function (c) {
-            var msg = (c.commit && c.commit.message) || "", m = msg.match(/\((\d+) in (\d+) ?ms\)/);
-            if (!m) return;
-            out.push({ t: new Date(c.commit.committer.date).getTime(), ms: Number(m[2]), down: / is down /.test(msg) || m[1] === "0" });
-          });
+          add(list);
           if (list && list.length === 100 && n < pages) return page(n + 1);
         });
     }
-    return page(1).then(function () { return out.sort(function (a, b) { return a.t - b.t; }); });
+    return upptimeCommits(slug, Date.parse(since), wait)
+      .then(function (list) { if (list) add(list); else return page(1); })
+      .then(function () { return out.sort(function (a, b) { return a.t - b.t; }); });
   }
   function axis(range, t0, t1) {
     var labs = function (n, f, lastWord) {
@@ -464,9 +492,9 @@
     var body = el("div", null, el("div.tm-empty", null, sk("60%", "18px"), sk("40%", "14px")));
     var cache = {};
     var btns = el("div.tm-range", { role: "group", "aria-label": "Time span" });
-    function show(range) {
+    function show(range, wait) {
       Array.prototype.forEach.call(btns.children, function (b) { b.setAttribute("aria-pressed", String(b.value === range)); });
-      var p = cache[range] || (cache[range] = points(site.slug, range));
+      var p = cache[range] || (cache[range] = points(site.slug, range, wait));
       p.then(function (pts) { body.textContent = ""; body.appendChild(chart(range, pts, incs)); },
         function () { body.textContent = ""; body.appendChild(el("div.tm-empty", null, el("b", { text: "We couldn’t load the response times." }), el("span", { text: "Try again in a few moments." }))); delete cache[range]; });
     }
@@ -475,7 +503,7 @@
       b.addEventListener("click", function () { show(r[0]); });
       btns.appendChild(b);
     });
-    show("week");
+    show("week", 2500);
     var past = closed === null
       ? el("div.tm-empty", { role: "status" }, el("b", { text: "Incident details are paused." }), el("span", { text: "Try again in a few minutes." }))
       : (closed || []).length
