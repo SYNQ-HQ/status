@@ -4,36 +4,40 @@
     "url": "https://www.usetipme.xyz",
     "icon": "https://icons.duckduckgo.com/ip3/www.usetipme.xyz.ico",
     "slug": "website",
-    "status": "up",
-    "uptime": "100.00%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "100.00%",
-    "uptimeMonth": "100.00%",
-    "uptimeYear": "100.00%",
+    "status": "down",
+    "uptime": "99.89%",
+    "uptimeDay": "99.53%",
+    "uptimeWeek": "99.89%",
+    "uptimeMonth": "99.89%",
+    "uptimeYear": "99.89%",
     "time": 631,
     "timeDay": 891,
     "timeWeek": 631,
     "timeMonth": 631,
     "timeYear": 631,
-    "dailyMinutesDown": {}
+    "dailyMinutesDown": {
+      "2026-12-21": 7
+    }
   },
   {
     "name": "App API",
     "url": "https://api.usetipme.xyz/health",
     "icon": "https://icons.duckduckgo.com/ip3/api.usetipme.xyz.ico",
     "slug": "app-api",
-    "status": "up",
-    "uptime": "100.00%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "100.00%",
-    "uptimeMonth": "100.00%",
-    "uptimeYear": "100.00%",
+    "status": "down",
+    "uptime": "99.97%",
+    "uptimeDay": "99.87%",
+    "uptimeWeek": "99.97%",
+    "uptimeMonth": "99.97%",
+    "uptimeYear": "99.97%",
     "time": 140,
     "timeDay": 111,
     "timeWeek": 140,
     "timeMonth": 140,
     "timeYear": 140,
-    "dailyMinutesDown": {}
+    "dailyMinutesDown": {
+      "2026-12-21": 2
+    }
   },
   {
     "name": "Developer API",
