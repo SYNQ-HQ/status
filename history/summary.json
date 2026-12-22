@@ -5,19 +5,17 @@
     "icon": "https://icons.duckduckgo.com/ip3/www.usetipme.xyz.ico",
     "slug": "website",
     "status": "up",
-    "uptime": "94.29%",
-    "uptimeDay": "73.62%",
-    "uptimeWeek": "94.29%",
-    "uptimeMonth": "94.29%",
-    "uptimeYear": "94.29%",
-    "time": 615,
-    "timeDay": 686,
-    "timeWeek": 615,
-    "timeMonth": 615,
-    "timeYear": 615,
-    "dailyMinutesDown": {
-      "2026-12-21": 380
-    }
+    "uptime": "100.00%",
+    "uptimeDay": "100.00%",
+    "uptimeWeek": "100.00%",
+    "uptimeMonth": "100.00%",
+    "uptimeYear": "100.00%",
+    "time": 599,
+    "timeDay": 471,
+    "timeWeek": 599,
+    "timeMonth": 599,
+    "timeYear": 599,
+    "dailyMinutesDown": {}
   },
   {
     "name": "App API",
@@ -25,19 +23,17 @@
     "icon": "https://icons.duckduckgo.com/ip3/api.usetipme.xyz.ico",
     "slug": "app-api",
     "status": "up",
-    "uptime": "94.37%",
-    "uptimeDay": "73.95%",
-    "uptimeWeek": "94.37%",
-    "uptimeMonth": "94.37%",
-    "uptimeYear": "94.37%",
-    "time": 138,
-    "timeDay": 115,
-    "timeWeek": 138,
-    "timeMonth": 138,
-    "timeYear": 138,
-    "dailyMinutesDown": {
-      "2026-12-21": 375
-    }
+    "uptime": "100.00%",
+    "uptimeDay": "100.00%",
+    "uptimeWeek": "100.00%",
+    "uptimeMonth": "100.00%",
+    "uptimeYear": "100.00%",
+    "time": 134,
+    "timeDay": 110,
+    "timeWeek": 134,
+    "timeMonth": 134,
+    "timeYear": 134,
+    "dailyMinutesDown": {}
   },
   {
     "name": "Developer API",
@@ -50,11 +46,11 @@
     "uptimeWeek": "100.00%",
     "uptimeMonth": "100.00%",
     "uptimeYear": "100.00%",
-    "time": 142,
-    "timeDay": 110,
-    "timeWeek": 142,
-    "timeMonth": 142,
-    "timeYear": 142,
+    "time": 136,
+    "timeDay": 91,
+    "timeWeek": 136,
+    "timeMonth": 136,
+    "timeYear": 136,
     "dailyMinutesDown": {}
   },
   {
@@ -68,11 +64,11 @@
     "uptimeWeek": "100.00%",
     "uptimeMonth": "100.00%",
     "uptimeYear": "100.00%",
-    "time": 201,
-    "timeDay": 151,
-    "timeWeek": 201,
-    "timeMonth": 201,
-    "timeYear": 201,
+    "time": 192,
+    "timeDay": 122,
+    "timeWeek": 192,
+    "timeMonth": 192,
+    "timeYear": 192,
     "dailyMinutesDown": {}
   }
 ]
