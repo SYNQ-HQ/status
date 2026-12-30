@@ -5,18 +5,18 @@
     "icon": "https://icons.duckduckgo.com/ip3/www.usetipme.xyz.ico",
     "slug": "website",
     "status": "down",
-    "uptime": "99.92%",
-    "uptimeDay": "98.98%",
-    "uptimeWeek": "99.85%",
-    "uptimeMonth": "99.92%",
-    "uptimeYear": "99.92%",
+    "uptime": "97.67%",
+    "uptimeDay": "69.75%",
+    "uptimeWeek": "95.68%",
+    "uptimeMonth": "97.67%",
+    "uptimeYear": "97.67%",
     "time": 839,
-    "timeDay": 650,
-    "timeWeek": 1182,
+    "timeDay": 0,
+    "timeWeek": 1251,
     "timeMonth": 839,
     "timeYear": 839,
     "dailyMinutesDown": {
-      "2026-12-30": 15
+      "2026-12-30": 436
     }
   },
   {
@@ -25,18 +25,18 @@
     "icon": "https://icons.duckduckgo.com/ip3/api.usetipme.xyz.ico",
     "slug": "app-api",
     "status": "down",
-    "uptime": "99.95%",
-    "uptimeDay": "99.32%",
-    "uptimeWeek": "99.90%",
-    "uptimeMonth": "99.95%",
-    "uptimeYear": "99.95%",
+    "uptime": "97.70%",
+    "uptimeDay": "70.08%",
+    "uptimeWeek": "95.73%",
+    "uptimeMonth": "97.70%",
+    "uptimeYear": "97.70%",
     "time": 182,
-    "timeDay": 276,
-    "timeWeek": 251,
+    "timeDay": 0,
+    "timeWeek": 249,
     "timeMonth": 182,
     "timeYear": 182,
     "dailyMinutesDown": {
-      "2026-12-30": 10
+      "2026-12-30": 431
     }
   },
   {
@@ -45,18 +45,18 @@
     "icon": "https://icons.duckduckgo.com/ip3/open.usetipme.xyz.ico",
     "slug": "developer-api",
     "status": "down",
-    "uptime": "99.97%",
-    "uptimeDay": "99.65%",
-    "uptimeWeek": "99.95%",
-    "uptimeMonth": "99.97%",
-    "uptimeYear": "99.97%",
+    "uptime": "97.73%",
+    "uptimeDay": "70.42%",
+    "uptimeWeek": "95.77%",
+    "uptimeMonth": "97.73%",
+    "uptimeYear": "97.73%",
     "time": 477,
-    "timeDay": 278,
-    "timeWeek": 818,
+    "timeDay": 0,
+    "timeWeek": 887,
     "timeMonth": 477,
     "timeYear": 477,
     "dailyMinutesDown": {
-      "2026-12-30": 5
+      "2026-12-30": 426
     }
   },
   {
@@ -64,19 +64,19 @@
     "url": "https://docs.usetipme.xyz",
     "icon": "https://icons.duckduckgo.com/ip3/docs.usetipme.xyz.ico",
     "slug": "developer-docs",
-    "status": "down",
-    "uptime": "100.00%",
-    "uptimeDay": "99.99%",
-    "uptimeWeek": "100.00%",
-    "uptimeMonth": "100.00%",
-    "uptimeYear": "100.00%",
-    "time": 273,
-    "timeDay": 368,
-    "timeWeek": 376,
-    "timeMonth": 273,
-    "timeYear": 273,
+    "status": "up",
+    "uptime": "97.75%",
+    "uptimeDay": "70.77%",
+    "uptimeWeek": "95.82%",
+    "uptimeMonth": "97.75%",
+    "uptimeYear": "97.75%",
+    "time": 281,
+    "timeDay": 413,
+    "timeWeek": 377,
+    "timeMonth": 281,
+    "timeYear": 281,
     "dailyMinutesDown": {
-      "2026-12-30": 0
+      "2026-12-30": 421
     }
   }
 ]
