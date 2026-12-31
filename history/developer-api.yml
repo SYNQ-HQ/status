@@ -1,7 +1,7 @@
 url: https://open.usetipme.xyz/health
-status: up
-code: 200
-responseTime: 92
-lastUpdated: 2026-12-31T03:16:00.548Z
+status: down
+code: 503
+responseTime: 5116
+lastUpdated: 2026-12-31T18:18:26.786Z
 startTime: 2026-12-17T08:43:19.165Z
 generator: Upptime <https://github.com/upptime/upptime>
