@@ -24,19 +24,20 @@
     "url": "https://api.usetipme.xyz/health",
     "icon": "https://icons.duckduckgo.com/ip3/api.usetipme.xyz.ico",
     "slug": "app-api",
-    "status": "down",
+    "status": "up",
     "uptime": "97.99%",
-    "uptimeDay": "100.00%",
-    "uptimeWeek": "95.72%",
+    "uptimeDay": "99.97%",
+    "uptimeWeek": "95.71%",
     "uptimeMonth": "97.99%",
     "uptimeYear": "97.99%",
-    "time": 424,
-    "timeDay": 2643,
-    "timeWeek": 853,
-    "timeMonth": 424,
-    "timeYear": 424,
+    "time": 415,
+    "timeDay": 1832,
+    "timeWeek": 781,
+    "timeMonth": 415,
+    "timeYear": 415,
     "dailyMinutesDown": {
-      "2026-12-30": 432
+      "2026-12-30": 432,
+      "2027-01-01": 0
     }
   },
   {
