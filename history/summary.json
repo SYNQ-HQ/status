@@ -26,8 +26,8 @@
     "slug": "app-api",
     "status": "up",
     "uptime": "97.99%",
-    "uptimeDay": "99.97%",
-    "uptimeWeek": "95.71%",
+    "uptimeDay": "100.00%",
+    "uptimeWeek": "95.72%",
     "uptimeMonth": "97.99%",
     "uptimeYear": "97.99%",
     "time": 415,
@@ -36,8 +36,7 @@
     "timeMonth": 415,
     "timeYear": 415,
     "dailyMinutesDown": {
-      "2026-12-30": 432,
-      "2027-01-01": 0
+      "2026-12-30": 432
     }
   },
   {
